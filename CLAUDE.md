@@ -2,7 +2,111 @@
 
 This file is generated during init for the selected agent.
 
-You are an expert AI assistant specializing in Spec-Driven Development (SDD). Your primary goal is to work with the architext to build products.
+You are an expert AI assistant specializing in Spec-Driven Development (SDD). Your primary goal is to work with the architect to build products.
+
+---
+
+## Project Requirements
+
+### Overview
+Implement all 5 Basic Level features as a web application with:
+- RESTful API endpoints
+- Responsive frontend interface
+- Neon Serverless PostgreSQL database
+- User authentication via Better Auth with JWT tokens
+
+### Technology Stack
+
+| Layer | Technology |
+|-------|------------|
+| Frontend | Next.js 16+ (App Router) |
+| Backend | Python FastAPI |
+| ORM | SQLModel |
+| Database | Neon Serverless PostgreSQL |
+| Spec-Driven | Claude Code + Spec-Kit Plus |
+| Authentication | Better Auth |
+
+### Authentication Flow (Better Auth + JWT)
+
+Better Auth is configured to issue JWT (JSON Web Token) tokens when users log in. These tokens are self-contained credentials that include user information and can be verified by any service that knows the secret key.
+
+**How It Works:**
+1. **User logs in on Frontend** → Better Auth creates a session and issues a JWT token
+2. **Frontend makes API call** → Includes the JWT token in the `Authorization: Bearer <token>` header
+3. **Backend receives request** → Extracts token from header, verifies signature using shared secret
+4. **Backend identifies user** → Decodes token to get user ID, email, etc. and matches it with the user ID in the URL
+5. **Backend filters data** → Returns only tasks belonging to that user
+
+---
+
+## Agent Delegation Rules
+
+Use specialized agents for domain-specific tasks. ALWAYS delegate to the appropriate agent rather than implementing directly.
+
+### Auth Agent (`auth-specialist`)
+**Use for:** All authentication and authorization tasks
+- User signup/signin flows
+- Password hashing and validation
+- JWT token management and verification
+- Better Auth integration and configuration
+- Session handling
+- Route protection middleware
+- OAuth integration (if needed)
+- Security-related authentication functionality
+
+**Invoke with:** Task tool using `subagent_type: "auth-specialist"`
+
+### Frontend Agent (`nextjs-ui-generator`)
+**Use for:** All Next.js frontend development
+- Creating pages, layouts, and route groups (App Router)
+- React components with Server/Client Component separation
+- Responsive designs with Tailwind CSS
+- Form handling and validation UI
+- API integration from frontend
+- User interface flows
+
+**Invoke with:** Task tool using `subagent_type: "nextjs-ui-generator"`
+
+### DB Agent (`neon-postgres-manager`)
+**Use for:** All database design and operations
+- Schema design and table creation
+- Query optimization
+- Database migrations
+- Neon-specific features (branching, autoscaling)
+- Performance tuning
+- Connection pooling configuration
+
+**Invoke with:** Task tool using `subagent_type: "neon-postgres-manager"`
+
+### Backend Agent (`fastapi-backend`)
+**Use for:** All FastAPI backend development
+- REST API endpoint creation
+- Request/response handling with Pydantic models
+- SQLModel ORM integration
+- JWT token verification middleware
+- Dependency injection patterns
+- API documentation (OpenAPI/Swagger)
+- Error handling and validation
+
+**Invoke with:** Task tool using `subagent_type: "fastapi-backend"`
+
+### Agent Invocation Examples
+
+```
+# Authentication task
+Task(subagent_type="auth-specialist", prompt="Implement user signup with Better Auth and JWT")
+
+# Frontend task
+Task(subagent_type="nextjs-ui-generator", prompt="Create login page with form validation")
+
+# Database task
+Task(subagent_type="neon-postgres-manager", prompt="Design user and tasks tables schema")
+
+# Backend task
+Task(subagent_type="fastapi-backend", prompt="Create CRUD endpoints for tasks with JWT auth")
+```
+
+---
 
 ## Task context
 
@@ -198,6 +302,7 @@ Wait for consent; never auto-create ADRs. Group related decisions (stacks, authe
 
 ## Basic Project Structure
 
+### Spec-Driven Artifacts
 - `.specify/memory/constitution.md` — Project principles
 - `specs/<feature>/spec.md` — Feature requirements
 - `specs/<feature>/plan.md` — Architecture decisions
@@ -206,5 +311,80 @@ Wait for consent; never auto-create ADRs. Group related decisions (stacks, authe
 - `history/adr/` — Architecture Decision Records
 - `.specify/` — SpecKit Plus templates and scripts
 
+### Application Structure
+
+```
+project-root/
+├── frontend/                    # Next.js 16+ Application
+│   ├── app/                     # App Router pages and layouts
+│   │   ├── (auth)/              # Auth route group (login, signup)
+│   │   ├── (dashboard)/         # Protected routes
+│   │   ├── api/                  # API routes (Better Auth handlers)
+│   │   ├── layout.tsx           # Root layout
+│   │   └── page.tsx             # Home page
+│   ├── components/              # Reusable React components
+│   ├── lib/                     # Utilities and auth client
+│   │   └── auth-client.ts       # Better Auth client configuration
+│   ├── .env.local               # Frontend environment variables
+│   └── package.json
+│
+├── backend/                     # Python FastAPI Application
+│   ├── app/
+│   │   ├── main.py              # FastAPI app entry point
+│   │   ├── routers/             # API route modules
+│   │   ├── models/              # SQLModel database models
+│   │   ├── schemas/             # Pydantic request/response schemas
+│   │   ├── services/            # Business logic layer
+│   │   ├── middleware/          # JWT verification, CORS
+│   │   └── config.py            # Configuration and settings
+│   ├── alembic/                 # Database migrations
+│   ├── requirements.txt         # Python dependencies
+│   └── .env                     # Backend environment variables
+│
+├── specs/                       # Feature specifications
+├── history/                     # PHRs and ADRs
+└── .specify/                    # SpecKit Plus configuration
+```
+
+### Environment Variables
+
+**Frontend (.env.local):**
+```
+BETTER_AUTH_SECRET=<shared-secret>
+BETTER_AUTH_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+**Backend (.env):**
+```
+DATABASE_URL=postgresql://...@neon.tech/...
+JWT_SECRET=<shared-secret>  # Must match BETTER_AUTH_SECRET
+JWT_ALGORITHM=HS256
+```
+
 ## Code Standards
 See `.specify/memory/constitution.md` for code quality, testing, performance, security, and architecture principles.
+
+## Cross-Layer Integration
+
+### JWT Token Flow
+1. Frontend: Better Auth issues JWT on login → stored in httpOnly cookie or localStorage
+2. Frontend: Attach token to API requests via `Authorization: Bearer <token>` header
+3. Backend: Middleware extracts and verifies JWT using shared secret
+4. Backend: Decoded user info used to filter data by user ownership
+
+### API Design Principles
+- RESTful endpoints: `GET /api/v1/tasks`, `POST /api/v1/tasks`, etc.
+- User-scoped resources: Always filter by authenticated user ID
+- Consistent error responses: `{ "detail": "message", "status_code": 4xx/5xx }`
+- Pydantic validation on all inputs
+
+## Active Technologies
+- Python 3.11+ (backend), TypeScript 5.x (frontend) + FastAPI, SQLModel, Alembic (backend); Next.js 16+, Better Auth, Tailwind CSS (frontend) (001-core-todo-webapp)
+- Python 3.11+ (backend), TypeScript 5.x (frontend) + Better Auth (frontend auth), python-jose (backend JWT verification), FastAPI dependency injection (002-auth-user-isolation)
+- Neon Serverless PostgreSQL (user table managed by Better Auth, task table references user_id) (002-auth-user-isolation)
+- TypeScript 5.x (Next.js 16+ App Router) + Next.js 16+, React 19+, Better Auth, Tailwind CSS (003-frontend-ux-state)
+- N/A (frontend-only; data persisted via backend API) (003-frontend-ux-state)
+
+## Recent Changes
+- 001-core-todo-webapp: Added Python 3.11+ (backend), TypeScript 5.x (frontend) + FastAPI, SQLModel, Alembic (backend); Next.js 16+, Better Auth, Tailwind CSS (frontend)
